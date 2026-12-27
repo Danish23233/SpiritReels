@@ -22,29 +22,13 @@ export const TELLERS={classic:{sid:6,speed:1.12},rant:{sid:5,speed:.88,up:1.28,g
 const tight=(a,gap)=>{const n=240,out=[];let run=0,k=0;for(let i=0;i<a.length;i+=n){const c=a.subarray(i,i+n);run=c.every(x=>Math.abs(x)<.012)?run+n:0;if(run<=gap*RATE){out.push(c);k+=c.length}}const b=new Float32Array(k);k=0;for(const c of out){b.set(c,k);k+=c.length}return b}
 const faster=(a,k)=>{const b=new Float32Array(Math.floor((a.length-1)/k));for(let i=0;i<b.length;i++){const x=i*k,j=x|0;b[i]=a[j]+(a[j+1]-a[j])*(x-j)}return b}
 export const speak=async(text,who,onLoad,sid,i,teller)=>{
-  const t=who==='narrator'&&Object.hasOwn(TELLERS,teller)?TELLERS[teller]:TELLERS.classic;
-  let a;
-  if(who==='narrator'){
-    const r=await fetch('/api/tts',{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({text})
-    });
-    if(!r.ok)throw new Error('Fish Audio narration failed');
-    const ctx=new AudioContext();
-    try{
-      const decoded=await ctx.decodeAudioData(await r.arrayBuffer());
-      a=decoded.getChannelData(0).slice();
-    }finally{
-      await ctx.close();
-    }
-  }else{
-    a=trim((await voice({text,sid:sid??VOICES[who]??6,speed:who==='spirit'?1.18:1,onLoad,i})).a);
-    return a;
-  }
-  const b=t.up?faster(a,t.up):a;
-  return t.gap?tight(b,t.gap):b;
+const t=who==='narrator'&&Object.hasOwn(TELLERS,teller)?TELLERS[teller]:TELLERS.classic;
+const a=trim((await voice({text,sid:who==='narrator'?t.sid:sid??VOICES[who]??6,speed:who==='spirit'?1.18:who==='narrator'?t.speed:1,onLoad,i})).a);
+if(who!=='narrator')return a;
+const b=t.up?faster(a,t.up):a;
+return t.gap?tight(b,t.gap):b
 };
+
 let scene;export function openScene(){window.LIGHT??=PHONE;return scene??=import('./engine/scene.js').catch(e=>{scene=null;throw Error('The 3D scene could not start. '+e.message)})}
 // Gives every shot its start and end time. With no voices yet, times are estimated from the text.
 export function time(shots,meta,len){let t=.05;shots.forEach((s,i)=>{const d=s.text?len?.(i)??Math.max(.8,s.text.length/16):s.hold-.09;s.t0=i?t:0;s.t1=t+d+.09;s.caps=[];if(s.text){const ws=words(s.text),tot=ws.reduce((a,w)=>a+w.length+2,0);let c=t;s.caps=ws.map(x=>{const a=c;c+=d*(x.length+2)/tot;return {x,a,b:c}});s.caps.at(-1).b=s.t1}t=s.t1})
